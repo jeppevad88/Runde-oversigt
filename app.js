@@ -671,14 +671,14 @@ function renderScheduleTable(matches){
                     <td>${escapeHtml(m.opponent)}</td>
                     <td class="schedule-venue">${escapeHtml(m.venue)}</td>
                     <td><span class="round-pill">R${m.round}</span></td>
-                    <td class="result-cell">${scheduleMode==='played'
-                      ? `<div class="score-editor">
-                          <input type="number" min="0" max="99" inputmode="numeric" aria-label="Hjemmemål" placeholder="H" value="${getMatchResult(m)?.homeGoals ?? ''}" data-score-home="${escapeHtml(matchResultKey(m))}">
-                          <span>–</span>
-                          <input type="number" min="0" max="99" inputmode="numeric" aria-label="Udemål" placeholder="U" value="${getMatchResult(m)?.awayGoals ?? ''}" data-score-away="${escapeHtml(matchResultKey(m))}">
-                          <button type="button" class="score-save" data-score-save="${escapeHtml(matchResultKey(m))}">Gem</button>
-                        </div>`
-                      : resultIsEntered(getMatchResult(m)) ? `<strong class="saved-score">${escapeHtml(getMatchResult(m).homeGoals)} – ${escapeHtml(getMatchResult(m).awayGoals)}</strong>` : '<span class="no-score">—</span>'}</td>
+                    <td class="result-cell">
+                      <div class="score-editor">
+                        <input type="number" min="0" max="99" inputmode="numeric" aria-label="Hjemmemål" placeholder="H" value="${getMatchResult(m)?.homeGoals ?? ''}" data-score-home="${escapeHtml(matchResultKey(m))}">
+                        <span>–</span>
+                        <input type="number" min="0" max="99" inputmode="numeric" aria-label="Udemål" placeholder="U" value="${getMatchResult(m)?.awayGoals ?? ''}" data-score-away="${escapeHtml(matchResultKey(m))}">
+                        <button type="button" class="score-save" data-score-save="${escapeHtml(matchResultKey(m))}">Gem</button>
+                      </div>
+                    </td>
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -860,7 +860,7 @@ function renderMatchStats(){
   $("#roundView").classList.add("hidden");
   $("#scheduleView").classList.add("hidden");
   $("#statsView").classList.remove("hidden");
-  $("#statsView").innerHTML=`<div class="round-head"><div><h2>Kampstatistik</h2><p>Samlet statistik for alle Hjallerup U11-hold.</p></div></div>${renderCampaignStats()}<div class="notice">Indtast resultater under <strong>Kampprogram → Spillede kampe</strong>. Statistikken opdateres automatisk, når resultater gemmes.</div>`;
+  $("#statsView").innerHTML=`<div class="round-head"><div><h2>Kampstatistik</h2><p>Samlet statistik for alle Hjallerup U11-hold.</p></div></div>${renderCampaignStats()}<div class="notice">Resultater kan indtastes direkte i kolonnen <strong>Resultat</strong> under Kampprogram. Statistikken opdateres automatisk, når resultater gemmes.</div>`;
 }
 function renderAll(){
   renderTabs();
