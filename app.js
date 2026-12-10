@@ -213,7 +213,10 @@ function rosterKey(round, teamId){ return `${round}-${teamId}`; }
 function baseRoster(teamId, roundNo=1){
   const team = teamMap[teamId];
   // Lauge De Fries er først fast på Hold 3 fra runde 3.
-  let players = team.players.filter(p => !(teamId === "hold3" && p.id === "p48" && roundNo < 3));
+  let players = team.players.filter(p =>
+    !(teamId === "hold3" && p.id === "p48" && roundNo < 3) &&
+    !(teamId === "hold6" && p.id === "p49" && roundNo < 10)
+  );
   // Fra runde 5 byttes Bertil (p25) og Lucas B. (p34) permanent rundt.
   if(roundNo >= 5 && teamId === "hold4"){
     players = players.filter(p => p.id !== "p25");
@@ -232,6 +235,19 @@ function normalizeStored(value, teamId, roundNo=1){
   // Backwards compatible with the old database format, where `players` was just an array.
   let slots = Array.isArray(value) ? value : (value && Array.isArray(value.slots) ? value.slots : []);
   let absences = Array.isArray(value && value.absences) ? value.absences : [];
+
+  // Viggo Møller (p49) er først fast på Hold 6 fra runde 10.
+  if (teamId === "hold6" && roundNo < 10) {
+    slots = slots.filter(x => !(x && x.playerId === "p49" && x.kind !== "loan"));
+  } else if (teamId === "hold6" && roundNo >= 10 && !slots.some(x => x && x.playerId === "p49")) {
+    const emptySlot = slots.findIndex(x => !x);
+    if (emptySlot >= 0) {
+      slots[emptySlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
+    } else {
+      const loanSlot = slots.map((x,i) => x && x.kind === "loan" ? i : -1).filter(i => i >= 0).pop();
+      if (loanSlot !== undefined) slots[loanSlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
+    }
+  }
 
   // Villads Kaptain (p33) is originally on Hjallerup 6 only.
   // Remove an old fixed entry from Hjallerup 5, but allow him to be added as a loan.
@@ -563,6 +579,7 @@ function availablePlayers(teamId){
   }
   const currentIds=new Set(getRoster(currentRound,teamId).filter(Boolean).map(p=>p.playerId));
   return Object.values(playerMap)
+    .filter(p=>!(p.id === "p49" && currentRound < 10))
     .filter(p=>!currentIds.has(p.id))
     .sort((a,b)=>a.name.localeCompare(b.name,'da'))
     .map(p=>({
