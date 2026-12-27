@@ -329,3 +329,7 @@ td strong{font-weight:800}
 .tab.stats{margin-left:0}
 .tab.stats:first-of-type{margin-left:auto}
 @media(max-width:900px){.schedule-table{min-width:760px}}
+
+.season-picker-label{display:block;margin-top:8px;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;opacity:.82}
+.season-picker{margin-top:3px;min-width:190px;padding:8px 10px;border:1px solid rgba(255,255,255,.35);border-radius:8px;background:#fff;color:#12344d;font:inherit;font-weight:700}
+@media(max-width:700px){.season-picker{width:100%;max-width:320px}}
