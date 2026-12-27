@@ -25,10 +25,6 @@ window.APP_DATA = {
           "name": "Walter"
         },
         {
-          "id": "p6",
-          "name": "Sigfred"
-        },
-        {
           "id": "p7",
           "name": "Theodor V"
         }
@@ -51,16 +47,12 @@ window.APP_DATA = {
           "name": "Oscar M"
         },
         {
-          "id": "p11",
-          "name": "Villum"
+          "id": "p50",
+          "name": "Lasse D"
         },
         {
-          "id": "p12",
-          "name": "Benjamin"
-        },
-        {
-          "id": "p13",
-          "name": "William J"
+          "id": "p6",
+          "name": "Sigfred"
         },
         {
           "id": "p14",
@@ -73,9 +65,35 @@ window.APP_DATA = {
       "name": "Hjallerup 3",
       "players": [
         {
+          "id": "p13",
+          "name": "William J"
+        },
+        {
+          "id": "p12",
+          "name": "Benjamin"
+        },
+        {
+          "id": "p11",
+          "name": "Villum"
+        },
+        {
           "id": "p15",
           "name": "Mathias K"
         },
+        {
+          "id": "p24",
+          "name": "Johan"
+        },
+        {
+          "id": "p21",
+          "name": "Mikkel Kjær"
+        }
+      ]
+    },
+    {
+      "id": "hold4",
+      "name": "Hjallerup 4",
+      "players": [
         {
           "id": "p16",
           "name": "Balder"
@@ -85,8 +103,8 @@ window.APP_DATA = {
           "name": "Mikkel R"
         },
         {
-          "id": "p18",
-          "name": "Christian P"
+          "id": "p22",
+          "name": "Anton Kjær"
         },
         {
           "id": "p19",
@@ -97,38 +115,30 @@ window.APP_DATA = {
           "name": "Alfred B"
         },
         {
-          "id": "p21",
-          "name": "Mikkel Kjær"
-        },
-        {
           "id": "p48",
           "name": "Lauge De Fries"
         }
       ]
     },
     {
-      "id": "hold4",
-      "name": "Hjallerup 4",
+      "id": "hold5",
+      "name": "Hjallerup 5",
       "players": [
-        {
-          "id": "p22",
-          "name": "Anton Kjær"
-        },
         {
           "id": "p23",
           "name": "Theodor Z"
         },
         {
-          "id": "p24",
-          "name": "Johan"
+          "id": "p18",
+          "name": "Christian P"
         },
         {
           "id": "p47",
           "name": "Birk"
         },
         {
-          "id": "p25",
-          "name": "Bertil"
+          "id": "p34",
+          "name": "Lucas B"
         },
         {
           "id": "p26",
@@ -141,8 +151,8 @@ window.APP_DATA = {
       ]
     },
     {
-      "id": "hold5",
-      "name": "Hjallerup 5",
+      "id": "hold6",
+      "name": "Hjallerup 6",
       "players": [
         {
           "id": "p28",
@@ -165,8 +175,8 @@ window.APP_DATA = {
           "name": "Mathias P"
         },
         {
-          "id": "p34",
-          "name": "Lucas B"
+          "id": "p25",
+          "name": "Bertil"
         },
         {
           "id": "p35",
@@ -175,8 +185,8 @@ window.APP_DATA = {
       ]
     },
     {
-      "id": "hold6",
-      "name": "Hjallerup 6",
+      "id": "hold7",
+      "name": "Hjallerup 7",
       "players": [
         {
           "id": "p36",
@@ -209,8 +219,8 @@ window.APP_DATA = {
       ]
     },
     {
-      "id": "hold7",
-      "name": "Hjallerup 7",
+      "id": "hold8",
+      "name": "Hjallerup 8",
       "players": [
         {
           "id": "p41",
@@ -1876,6 +1886,246 @@ window.APP_DATA = {
       "home": "Sæby HK 3",
       "away": "Hjallerup IF 6",
       "venue": "Sæby Spektrum"
+    }
+  ],
+  "legacyTeams": [
+    {
+      "id": "hold1",
+      "name": "Hjallerup 1",
+      "players": [
+        {
+          "id": "p1",
+          "name": "Anton Kaptain"
+        },
+        {
+          "id": "p2",
+          "name": "Frederik G"
+        },
+        {
+          "id": "p3",
+          "name": "Jeppe"
+        },
+        {
+          "id": "p4",
+          "name": "Lauge T"
+        },
+        {
+          "id": "p5",
+          "name": "Walter"
+        },
+        {
+          "id": "p6",
+          "name": "Sigfred"
+        },
+        {
+          "id": "p7",
+          "name": "Theodor V"
+        }
+      ]
+    },
+    {
+      "id": "hold2",
+      "name": "Hjallerup 2",
+      "players": [
+        {
+          "id": "p8",
+          "name": "Alexander"
+        },
+        {
+          "id": "p9",
+          "name": "Johannes D"
+        },
+        {
+          "id": "p10",
+          "name": "Oscar M"
+        },
+        {
+          "id": "p11",
+          "name": "Villum"
+        },
+        {
+          "id": "p12",
+          "name": "Benjamin"
+        },
+        {
+          "id": "p13",
+          "name": "William J"
+        },
+        {
+          "id": "p14",
+          "name": "Storm"
+        }
+      ]
+    },
+    {
+      "id": "hold3",
+      "name": "Hjallerup 3",
+      "players": [
+        {
+          "id": "p15",
+          "name": "Mathias K"
+        },
+        {
+          "id": "p16",
+          "name": "Balder"
+        },
+        {
+          "id": "p17",
+          "name": "Mikkel R"
+        },
+        {
+          "id": "p18",
+          "name": "Christian P"
+        },
+        {
+          "id": "p19",
+          "name": "Carl"
+        },
+        {
+          "id": "p20",
+          "name": "Alfred B"
+        },
+        {
+          "id": "p21",
+          "name": "Mikkel Kjær"
+        },
+        {
+          "id": "p48",
+          "name": "Lauge De Fries"
+        }
+      ]
+    },
+    {
+      "id": "hold4",
+      "name": "Hjallerup 4",
+      "players": [
+        {
+          "id": "p22",
+          "name": "Anton Kjær"
+        },
+        {
+          "id": "p23",
+          "name": "Theodor Z"
+        },
+        {
+          "id": "p24",
+          "name": "Johan"
+        },
+        {
+          "id": "p47",
+          "name": "Birk"
+        },
+        {
+          "id": "p25",
+          "name": "Bertil"
+        },
+        {
+          "id": "p26",
+          "name": "Emil H"
+        },
+        {
+          "id": "p27",
+          "name": "Magne"
+        }
+      ]
+    },
+    {
+      "id": "hold5",
+      "name": "Hjallerup 5",
+      "players": [
+        {
+          "id": "p28",
+          "name": "Alfred Tarp"
+        },
+        {
+          "id": "p29",
+          "name": "Oliver Schack"
+        },
+        {
+          "id": "p30",
+          "name": "William Schack"
+        },
+        {
+          "id": "p31",
+          "name": "Villas Dunker"
+        },
+        {
+          "id": "p32",
+          "name": "Mathias P"
+        },
+        {
+          "id": "p34",
+          "name": "Lucas B"
+        },
+        {
+          "id": "p35",
+          "name": "Jaxx"
+        }
+      ]
+    },
+    {
+      "id": "hold6",
+      "name": "Hjallerup 6",
+      "players": [
+        {
+          "id": "p36",
+          "name": "Christian B"
+        },
+        {
+          "id": "p37",
+          "name": "Mikkel Maints"
+        },
+        {
+          "id": "p38",
+          "name": "Felix Gerhardt"
+        },
+        {
+          "id": "p39",
+          "name": "Malthe Burskov"
+        },
+        {
+          "id": "p33",
+          "name": "Villads Kaptain"
+        },
+        {
+          "id": "p40",
+          "name": "Nicklas"
+        },
+        {
+          "id": "p49",
+          "name": "Viggo Møller"
+        }
+      ]
+    },
+    {
+      "id": "hold7",
+      "name": "Hjallerup 7",
+      "players": [
+        {
+          "id": "p41",
+          "name": "Karl"
+        },
+        {
+          "id": "p42",
+          "name": "Lukas Leth"
+        },
+        {
+          "id": "p43",
+          "name": "Oliver B"
+        },
+        {
+          "id": "p44",
+          "name": "Rane"
+        },
+        {
+          "id": "p45",
+          "name": "Viktor"
+        },
+        {
+          "id": "p46",
+          "name": "Laurits"
+        }
+      ]
     }
   ]
 };
