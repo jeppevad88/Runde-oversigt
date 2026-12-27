@@ -112,11 +112,7 @@ async function loadIcalSchedule(){
           .map(({ _sort, ...match }) => match)
       }));
 
-    // Forårssæsonen bruger kalenderugerne direkte som runde 1-10.
-    const springRounds = rounds.slice(0,10);
-    while(springRounds.length<10) springRounds.push({round:springRounds.length+1,weekStart:null,matches:[]});
-    springRounds.forEach((round,index)=>{round.round=index+1;});
-    rounds.splice(0,rounds.length,...springRounds);
+    // Vis alle kalenderuger med kampe – antallet af runder tilpasses automatisk.
 
     if (!rounds.length) throw new Error("iCal-kalenderne indeholdt ingen kampe");
     DATA.rounds = rounds;
