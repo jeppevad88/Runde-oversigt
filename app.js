@@ -74,7 +74,7 @@ async function loadIcalSchedule(){
     const result=await withTimeout(sb.functions.invoke("u11-ical-sync"),15000);
     if(result.error) throw result.error;
     const calendars=result.data?.calendars;
-    if(!Array.isArray(calendars) || calendars.length!==7) throw new Error("iCal-funktionen returnerede ikke alle syv kalendere");
+    if(!Array.isArray(calendars) || calendars.length!==8) throw new Error("iCal-funktionen returnerede ikke alle otte kalendere");
     const results=calendars.map(calendar=>{
       if(typeof calendar.ical!=="string" || !calendar.ical.includes("BEGIN:VCALENDAR")) throw new Error(`Ugyldig kalender for ${calendar.teamId}`);
       const events=parseIcalEvents(calendar.ical,calendar.teamId);
@@ -112,39 +112,11 @@ async function loadIcalSchedule(){
           .map(({ _sort, ...match }) => match)
       }));
 
-    // Særlig undtagelse: Hold 3's kamp den 7. oktober skal ligge i runde 2,
-    // selv om den falder i en anden kalenderuge.
-    const hold3October7 = [];
-    for (const round of rounds) {
-      round.matches = round.matches.filter(match => {
-        const isSpecialMatch = match.teamId === "hold3" && match.date === "07-10-2026";
-        if (isSpecialMatch) hold3October7.push(match);
-        return !isSpecialMatch;
-      });
-    }
-    if (rounds.length >= 2 && hold3October7.length) {
-      rounds[1].matches.push(...hold3October7);
-      rounds[1].matches.sort((a, b) => {
-        const [ad, am, ay] = a.date.split("-").map(Number);
-        const [bd, bm, by] = b.date.split("-").map(Number);
-        return new Date(ay, am - 1, ad) - new Date(by, bm - 1, bd)
-          || String(a.time || "").localeCompare(String(b.time || ""));
-      });
-    }
-
-    // Slå de oprindelige runde 2 og 3 sammen til én runde 2.
-    // Kampene kan ligge i forskellige kalenderuger, men skal vises samlet.
-    if (rounds.length >= 3) {
-      rounds[1].matches.push(...rounds[2].matches);
-      rounds[1].matches.sort((a, b) => {
-        const [ad, am, ay] = a.date.split("-").map(Number);
-        const [bd, bm, by] = b.date.split("-").map(Number);
-        return new Date(ay, am - 1, ad) - new Date(by, bm - 1, bd)
-          || String(a.time || "").localeCompare(String(b.time || ""));
-      });
-      rounds.splice(2, 1);
-      rounds.forEach((round, index) => { round.round = index + 1; });
-    }
+    // Forårssæsonen bruger kalenderugerne direkte som runde 1-10.
+    const springRounds = rounds.slice(0,10);
+    while(springRounds.length<10) springRounds.push({round:springRounds.length+1,weekStart:null,matches:[]});
+    springRounds.forEach((round,index)=>{round.round=index+1;});
+    rounds.splice(0,rounds.length,...springRounds);
 
     if (!rounds.length) throw new Error("iCal-kalenderne indeholdt ingen kampe");
     DATA.rounds = rounds;
@@ -154,11 +126,14 @@ async function loadIcalSchedule(){
       return {...m, round: round.round, teamName: teamMap[m.teamId]?.name || m.teamId,
         opponent: hjallerupHome ? m.away : m.home, homeAway: hjallerupHome ? "Hjemme" : "Ude"};
     }));
+    SPRING_ROUNDS = JSON.parse(JSON.stringify(DATA.rounds));
+    SPRING_SCHEDULE = JSON.parse(JSON.stringify(DATA.schedule));
     window.__ICAL_SCHEDULE_LOADED__=true;
     console.info(`iCal-kampprogram indlæst: ${results.flat().length} kampe`);
   }catch(error){
     console.warn("Kunne ikke hente iCal-kampprogram; bruger indbyggede kampe i stedet.",error);
     window.__ICAL_SCHEDULE_ERROR__=error?.message || "Ukendt fejl ved iCal-import";
+    DATA.rounds=[]; DATA.schedule=[]; SPRING_ROUNDS=[]; SPRING_SCHEDULE=[];
   }
 }
 
@@ -174,8 +149,22 @@ try {
 }
 
 const DATA = window.APP_DATA;
-const teamMap = Object.fromEntries(DATA.teams.map(t => [t.id, t]));
-const playerMap = Object.fromEntries(DATA.teams.flatMap(t => t.players.map(p => [p.id, {...p, originalTeamId:t.id}])));
+const AUTUMN_TEAMS = DATA.legacyTeams || JSON.parse(JSON.stringify(DATA.teams));
+const SPRING_TEAMS = JSON.parse(JSON.stringify(DATA.teams));
+const AUTUMN_ROUNDS = JSON.parse(JSON.stringify(DATA.rounds));
+const AUTUMN_SCHEDULE = JSON.parse(JSON.stringify(DATA.schedule || []));
+let SPRING_ROUNDS = [];
+let SPRING_SCHEDULE = [];
+let activeSeason = "spring2027";
+let rootStateCache = {};
+let teamMap = {};
+let playerMap = {};
+function setSeasonTeams(){
+  DATA.teams = activeSeason === "autumn2026" ? AUTUMN_TEAMS : SPRING_TEAMS;
+  teamMap = Object.fromEntries(DATA.teams.map(t => [t.id, t]));
+  playerMap = Object.fromEntries(DATA.teams.flatMap(t => t.players.map(p => [p.id, {...p, originalTeamId:t.id}])));
+}
+setSeasonTeams();
 let rosterState = {}; // key: round-team -> {slots: [], absences: []}
 let matchResults = {}; // key: team/date/time -> {homeGoals, awayGoals}
 function getCurrentDateLocal(){
@@ -212,16 +201,18 @@ function rosterKey(round, teamId){ return `${round}-${teamId}`; }
 
 function baseRoster(teamId, roundNo=1){
   const team = teamMap[teamId];
-  // Lauge De Fries er først fast på Hold 3 fra runde 3.
-  let players = team.players.filter(p =>
-    !(teamId === "hold3" && p.id === "p48" && roundNo < 3) &&
-    !(teamId === "hold6" && p.id === "p49" && roundNo < 10)
-  );
+  let players = [...team.players];
+  if(activeSeason === "autumn2026"){
+    players = players.filter(p =>
+      !(teamId === "hold3" && p.id === "p48" && roundNo < 3) &&
+      !(teamId === "hold6" && p.id === "p49" && roundNo < 10)
+    );
+  }
   // Fra runde 5 byttes Bertil (p25) og Lucas B. (p34) permanent rundt.
-  if(roundNo >= 5 && teamId === "hold4"){
+  if(activeSeason === "autumn2026" && roundNo >= 5 && teamId === "hold4"){
     players = players.filter(p => p.id !== "p25");
     players.push(playerMap["p34"]);
-  }else if(roundNo >= 5 && teamId === "hold5"){
+  }else if(activeSeason === "autumn2026" && roundNo >= 5 && teamId === "hold5"){
     players = players.filter(p => p.id !== "p34");
     players.push(playerMap["p25"]);
   }
@@ -236,62 +227,66 @@ function normalizeStored(value, teamId, roundNo=1){
   let slots = Array.isArray(value) ? value : (value && Array.isArray(value.slots) ? value.slots : []);
   let absences = Array.isArray(value && value.absences) ? value.absences : [];
 
-  // Viggo Møller (p49) er først fast på Hold 6 fra runde 10.
-  if (teamId === "hold6" && roundNo < 10) {
-    slots = slots.filter(x => !(x && x.playerId === "p49" && x.kind !== "loan"));
-  } else if (teamId === "hold6" && roundNo >= 10 && !slots.some(x => x && x.playerId === "p49")) {
-    const emptySlot = slots.findIndex(x => !x);
-    if (emptySlot >= 0) {
-      slots[emptySlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
-    } else {
-      const loanSlot = slots.map((x,i) => x && x.kind === "loan" ? i : -1).filter(i => i >= 0).pop();
-      if (loanSlot !== undefined) slots[loanSlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
+  if(activeSeason === "autumn2026"){
+    // Viggo Møller (p49) er først fast på Hold 6 fra runde 10.
+    if (teamId === "hold6" && roundNo < 10) {
+      slots = slots.filter(x => !(x && x.playerId === "p49" && x.kind !== "loan"));
+    } else if (teamId === "hold6" && roundNo >= 10 && !slots.some(x => x && x.playerId === "p49")) {
+      const emptySlot = slots.findIndex(x => !x);
+      if (emptySlot >= 0) {
+        slots[emptySlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
+      } else {
+        const loanSlot = slots.map((x,i) => x && x.kind === "loan" ? i : -1).filter(i => i >= 0).pop();
+        if (loanSlot !== undefined) slots[loanSlot] = {playerId:"p49",name:playerMap["p49"].name,originalTeamId:"hold6",kind:"fast"};
+      }
     }
-  }
-
-  // Villads Kaptain (p33) is originally on Hjallerup 6 only.
-  // Remove an old fixed entry from Hjallerup 5, but allow him to be added as a loan.
-  slots = slots.filter(x => !(teamId === "hold5" && x && x.playerId === "p33" && x.kind !== "loan"));
-  slots = slots.slice(0,8).map(x => x && x.playerId ? x : null);
-  while(slots.length < 8) slots.push(null);
-
-  // Lauge De Fries (p48) er først fast på Hold 3 fra runde 3.
-  // I runde 1 og 2 fjernes han uden at overskrive tidligere lånespillere.
-  if (teamId === "hold3" && roundNo < 3) {
-    slots = slots.filter(x => !(x && x.playerId === "p48"));
-    while (slots.length < 8) slots.push(null);
-    slots = slots.slice(0,8);
-  } else if (teamId === "hold3" && playerMap["p48"] && !slots.some(x => x && x.playerId === "p48")) {
-    const emptySlot = slots.findIndex(x => !x);
-    if (emptySlot >= 0) {
-      slots[emptySlot] = {
-        playerId: "p48",
-        name: playerMap["p48"].name,
-        originalTeamId: "hold3",
-        kind: "fast"
-      };
-    } else {
-      // Fra runde 3 prioriteres den faste spiller frem for en låneplads.
-      const loanSlot = slots.map((x, i) => x && x.kind === "loan" ? i : -1).filter(i => i >= 0).pop();
-      if (loanSlot !== undefined) {
-        slots[loanSlot] = {
+  
+    // Villads Kaptain (p33) is originally on Hjallerup 6 only.
+    // Remove an old fixed entry from Hjallerup 5, but allow him to be added as a loan.
+    slots = slots.filter(x => !(teamId === "hold5" && x && x.playerId === "p33" && x.kind !== "loan"));
+    slots = slots.slice(0,8).map(x => x && x.playerId ? x : null);
+    while(slots.length < 8) slots.push(null);
+  
+    // Lauge De Fries (p48) er først fast på Hold 3 fra runde 3.
+    // I runde 1 og 2 fjernes han uden at overskrive tidligere lånespillere.
+    if (teamId === "hold3" && roundNo < 3) {
+      slots = slots.filter(x => !(x && x.playerId === "p48"));
+      while (slots.length < 8) slots.push(null);
+      slots = slots.slice(0,8);
+    } else if (teamId === "hold3" && playerMap["p48"] && !slots.some(x => x && x.playerId === "p48")) {
+      const emptySlot = slots.findIndex(x => !x);
+      if (emptySlot >= 0) {
+        slots[emptySlot] = {
           playerId: "p48",
           name: playerMap["p48"].name,
           originalTeamId: "hold3",
           kind: "fast"
         };
+      } else {
+        // Fra runde 3 prioriteres den faste spiller frem for en låneplads.
+        const loanSlot = slots.map((x, i) => x && x.kind === "loan" ? i : -1).filter(i => i >= 0).pop();
+        if (loanSlot !== undefined) {
+          slots[loanSlot] = {
+            playerId: "p48",
+            name: playerMap["p48"].name,
+            originalTeamId: "hold3",
+            kind: "fast"
+          };
+        }
       }
     }
-  }
-
-  // Fra runde 5 byttes Bertil (p25) og Lucas B. (p34).
-  // Runde 1-4 og allerede spillede kampe bevares.
-  if(roundNo >= 5 && teamId === "hold4"){
-    slots = slots.map(x => x && x.playerId === "p25" && x.kind !== "loan"
-      ? {playerId:"p34",name:playerMap["p34"].name,originalTeamId:"hold4",kind:"fast"} : x);
-  }else if(roundNo >= 5 && teamId === "hold5"){
-    slots = slots.map(x => x && x.playerId === "p34" && x.kind !== "loan"
-      ? {playerId:"p25",name:playerMap["p25"].name,originalTeamId:"hold5",kind:"fast"} : x);
+  
+    // Fra runde 5 byttes Bertil (p25) og Lucas B. (p34).
+    // Runde 1-4 og allerede spillede kampe bevares.
+    if(roundNo >= 5 && teamId === "hold4"){
+      slots = slots.map(x => x && x.playerId === "p25" && x.kind !== "loan"
+        ? {playerId:"p34",name:playerMap["p34"].name,originalTeamId:"hold4",kind:"fast"} : x);
+    }else if(roundNo >= 5 && teamId === "hold5"){
+      slots = slots.map(x => x && x.playerId === "p34" && x.kind !== "loan"
+        ? {playerId:"p25",name:playerMap["p25"].name,originalTeamId:"hold5",kind:"fast"} : x);
+    }
+  
+  
   }
 
   // Clean old/duplicate absence entries and never show an absence for someone currently on the team.
@@ -373,78 +368,72 @@ function applyStoredState(state){
   }
   initializeBaseRosters();
 }
-
-async function seedEmptyDatabase(){
-  initializeBaseRosters();
-  const payload = serializeState();
-  const {error}=await withTimeout(
-    sb.from("u11_state").update({state:payload,updated_at:new Date().toISOString()}).eq("id","main")
-  );
-  if(error) throw error;
+function serializeState(){
+  const rounds={};
+  for(const [key,value] of Object.entries(rosterState)) rounds[key]={slots:value.slots,absences:value.absences||[]};
+  return {rounds,matchResults,updatedAt:new Date().toISOString()};
 }
-
+function getSeasonState(root,season){
+  if(root?.seasons?.[season]) return root.seasons[season];
+  if(season==="autumn2026") return root?.beforeChristmas || {rounds:root?.rounds||{},matchResults:root?.matchResults||{}};
+  return {rounds:{},matchResults:{}};
+}
+async function persistActiveSeason(){
+  const seasonPayload=serializeState();
+  if(usingLocalFallback){
+    const local=JSON.parse(localStorage.getItem("u11-rosters")||"{}");
+    local.seasons=local.seasons||{}; local.seasons[activeSeason]=seasonPayload; local.activeSeason=activeSeason;
+    localStorage.setItem("u11-rosters",JSON.stringify(local)); setStatus("Gemt lokalt",true); return;
+  }
+  const {data,error:readError}=await withTimeout(sb.from("u11_state").select("id,state").eq("id","main").maybeSingle());
+  if(readError) throw readError;
+  const root=data?.state||rootStateCache||{};
+  root.seasons=root.seasons||{}; root.seasons[activeSeason]=seasonPayload; root.activeSeason=activeSeason;
+  const {error}=await withTimeout(sb.from("u11_state").update({state:root,updated_at:new Date().toISOString()}).eq("id","main"));
+  if(error) throw error; rootStateCache=root;
+}
+async function activateSeason(season){
+  if(!["autumn2026","spring2027"].includes(season)||season===activeSeason)return;
+  activeSeason=season; setSeasonTeams();
+  DATA.rounds=season==="autumn2026"?AUTUMN_ROUNDS:SPRING_ROUNDS;
+  DATA.schedule=season==="autumn2026"?AUTUMN_SCHEDULE:SPRING_SCHEDULE;
+  applyStoredState(getSeasonState(rootStateCache,activeSeason));
+  currentRound=getInitialRound();
+  $("#seasonSubtitle").textContent=season==="autumn2026"?"Efterår 2026 · arkiv":"Forår 2027 · fælles holdværktøj";
+  $("#seasonSelect").value=season;
+  try{if(!usingLocalFallback)await persistActiveSeason();}catch(error){console.error("Kunne ikke gemme sæsonvalg",error);}
+  renderAll();
+}
 async function loadAll(){
   setStatus("Henter fælles data…");
   try{
-    if(supabaseInitError || !sb) throw supabaseInitError || new Error("Supabase er ikke initialiseret");
+    if(supabaseInitError||!sb)throw supabaseInitError||new Error("Supabase er ikke initialiseret");
     const {data,error}=await withTimeout(sb.from("u11_state").select("id,state,updated_at").eq("id","main").maybeSingle());
-    if(error) throw error;
-    if(!data) throw new Error("Fandt ikke rækken main i u11_state");
-
-    const stored=data.state || {};
-    const hasRounds=stored && stored.rounds && Object.keys(stored.rounds).length>0;
-    if(hasRounds){
-      applyStoredState(stored);
-    }else{
-      setStatus("Opretter grunddata…");
-      initializeBaseRosters();
-      await seedEmptyDatabase();
-    }
-    usingLocalFallback = false;
-    setStatus("Fælles data gemmes automatisk");
+    if(error)throw error;if(!data)throw new Error("Fandt ikke rækken main i u11_state");
+    rootStateCache=data.state||{}; activeSeason="spring2027"; setSeasonTeams();
+    DATA.rounds=SPRING_ROUNDS; DATA.schedule=SPRING_SCHEDULE;
+    applyStoredState(getSeasonState(rootStateCache,activeSeason));
+    currentRound=getInitialRound();
+    $("#seasonSelect").value=activeSeason; $("#seasonSubtitle").textContent="Forår 2027 · fælles holdværktøj";
+    usingLocalFallback=false; setStatus("Fælles data gemmes automatisk");
   }catch(err){
-    console.error("Supabase-fejl:",err);
-    usingLocalFallback = true;
-    try{
-      const saved = JSON.parse(localStorage.getItem("u11-rosters") || "{}");
-      if(saved && saved.rounds){
-        applyStoredState(saved);
-      }else{
-        rosterState = Object.fromEntries(Object.entries(saved).map(([k,v])=>{
-          const parts=k.split("-");
-          const teamId=parts.slice(1).join("-");
-          return [k,normalizeStored(v,teamId,Number(parts[0]))];
-        }));
-      }
-    }catch{}
-    initializeBaseRosters();
-    const detail = err?.message ? ` · ${err.message}` : "";
-    setStatus(`⚠️ Supabase-forbindelse fejlede${detail}`, true);
+    console.error("Supabase-fejl:",err); usingLocalFallback=true;
+    const saved=JSON.parse(localStorage.getItem("u11-rosters")||"{}"); rootStateCache=saved;
+    activeSeason="spring2027"; setSeasonTeams(); DATA.rounds=SPRING_ROUNDS; DATA.schedule=SPRING_SCHEDULE;
+    applyStoredState(getSeasonState(saved,activeSeason)); currentRound=getInitialRound();
+    $("#seasonSelect").value=activeSeason; $("#seasonSubtitle").textContent="Forår 2027 · fælles holdværktøj";
+    const detail=err?.message?" · "+err.message:""; setStatus("⚠️ Supabase-forbindelse fejlede"+detail,true);
     toast("Kunne ikke hente fælles data fra Supabase");
   }
   renderAll();
 }
-
-async function saveRoster(round, teamId){
-  const state=getState(round,teamId);
-  if(usingLocalFallback){
-    localStorage.setItem("u11-rosters",JSON.stringify(serializeState()));
-    setStatus("Gemt lokalt", true);
-    return;
-  }
-  setStatus("Gemmer…");
-  const payload=serializeState();
-  const {error}=await withTimeout(
-    sb.from("u11_state").update({state:payload,updated_at:new Date().toISOString()}).eq("id","main")
-  );
-  if(error){
-    console.error(error);
-    usingLocalFallback=true;
-    localStorage.setItem("u11-rosters",JSON.stringify(serializeState()));
-    setStatus("Gemmet lokalt – forbindelse fejlede", true);
-    toast("Ændringen er gemt lokalt. Tjek Supabase.");
-  }else{
-    setStatus("Gemt · alle kan se ændringen");
+async function saveRoster(round,teamId){
+  getState(round,teamId); setStatus("Gemmer…");
+  try{await persistActiveSeason();setStatus("Gemt · alle kan se ændringen");}
+  catch(error){
+    console.error(error);usingLocalFallback=true;
+    localStorage.setItem("u11-rosters",JSON.stringify({...rootStateCache,seasons:{...(rootStateCache.seasons||{}),[activeSeason]:serializeState()}}));
+    setStatus("Gemmet lokalt – forbindelse fejlede",true);toast("Ændringen er gemt lokalt. Tjek Supabase.");
   }
 }
 
@@ -579,12 +568,12 @@ function availablePlayers(teamId){
   }
   const currentIds=new Set(getRoster(currentRound,teamId).filter(Boolean).map(p=>p.playerId));
   return Object.values(playerMap)
-    .filter(p=>!(p.id === "p49" && currentRound < 10))
+    .filter(p=>!(activeSeason === "autumn2026" && p.id === "p49" && currentRound < 10))
     .filter(p=>!currentIds.has(p.id))
     .sort((a,b)=>a.name.localeCompare(b.name,'da'))
     .map(p=>({
       ...p,
-      originalTeamId: currentRound >= 5
+      originalTeamId: activeSeason === "autumn2026" && currentRound >= 5
         ? (p.id === "p25" ? "hold5" : p.id === "p34" ? "hold4" : p.originalTeamId)
         : p.originalTeamId,
       usedOn:usedElsewhere.get(p.id)||[]
@@ -611,7 +600,7 @@ function openPlayerModal(teamId,slot){
     const id=modal.querySelector("#loanSelect").value;
     if(!id) return;
     const p=playerMap[id];
-    const effectiveOriginalTeamId = currentRound >= 5
+    const effectiveOriginalTeamId = activeSeason === "autumn2026" && currentRound >= 5
       ? (p.id === "p25" ? "hold5" : p.id === "p34" ? "hold4" : p.originalTeamId)
       : p.originalTeamId;
     const roster=getRoster(currentRound,teamId);
@@ -771,19 +760,15 @@ function renderSchedule(){
 }
 
 async function saveMatchResults(){
-  if(usingLocalFallback){localStorage.setItem("u11-rosters",JSON.stringify(serializeState()));setStatus("Resultat gemt lokalt",true);return;}
   setStatus("Gemmer resultat…");
-  try{
-    const payload=serializeState();
-    const {error}=await withTimeout(sb.from("u11_state").update({state:payload,updated_at:new Date().toISOString()}).eq("id","main"));
-    if(error) throw error;
-    setStatus("Resultat gemt · alle kan se det");
-  }catch(error){
+  try{await persistActiveSeason();setStatus("Resultat gemt · alle kan se det");}
+  catch(error){
     console.error("Kunne ikke gemme kampresultat:",error);usingLocalFallback=true;
-    localStorage.setItem("u11-rosters",JSON.stringify(serializeState()));
+    localStorage.setItem("u11-rosters",JSON.stringify({...rootStateCache,seasons:{...(rootStateCache.seasons||{}),[activeSeason]:serializeState()}}));
     setStatus("Resultat gemt lokalt – tjek Supabase",true);toast("Resultatet kunne ikke gemmes fælles i Supabase");
   }
 }
+
 function buildMatchStats(){
   const played=DATA.schedule.filter(m=>resultIsEntered(getMatchResult(m)));
   let wins=0,draws=0,losses=0,goalsFor=0,goalsAgainst=0;
@@ -893,6 +878,7 @@ function toast(msg){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
 
+$("#seasonSelect").addEventListener("change",e=>activateSeason(e.target.value));
 (async()=>{
   await loadIcalSchedule();
   await loadAll();
@@ -904,7 +890,8 @@ setInterval(async()=>{
     const {data,error}=await withTimeout(sb.from("u11_state").select("id,state,updated_at").eq("id","main").maybeSingle());
     if(error) throw error;
     if(data?.state){
-      applyStoredState(data.state);
+      rootStateCache=data.state;
+      applyStoredState(getSeasonState(rootStateCache,activeSeason));
       renderAll();
       setStatus("Fælles data gemmes automatisk");
     }
