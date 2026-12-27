@@ -132,21 +132,27 @@ td strong{font-weight:800}
   .stats-switch-btn{flex:1}
 }
 
-/* Ensartet spillerstatistik */
-.stats-team table,.stats-all table{table-layout:fixed}
-.stats-team th,.stats-team td,.stats-all th,.stats-all td{vertical-align:top}
-.stats-team th:nth-child(1),.stats-team td:nth-child(1){width:24%}
-.stats-team th:nth-child(2),.stats-team td:nth-child(2){width:12%;white-space:nowrap}
-.stats-team th:nth-child(3),.stats-team td:nth-child(3){width:13%;white-space:nowrap}
-.stats-team th:nth-child(4),.stats-team td:nth-child(4){width:36%}
-.stats-team th:nth-child(5),.stats-team td:nth-child(5){width:15%;white-space:nowrap}
-.stats-team td:nth-child(4),.stats-all td:nth-child(6){line-height:1.25}
-.stats-all th:nth-child(1),.stats-all td:nth-child(1){width:5%;white-space:nowrap}
-.stats-all th:nth-child(2),.stats-all td:nth-child(2){width:20%}
-.stats-all th:nth-child(3),.stats-all td:nth-child(3){width:17%}
-.stats-all th:nth-child(4),.stats-all td:nth-child(4),.stats-all th:nth-child(5),.stats-all td:nth-child(5){width:11%;white-space:nowrap}
-.stats-all th:nth-child(6),.stats-all td:nth-child(6){width:25%}
-.stats-all th:nth-child(7),.stats-all td:nth-child(7){width:11%;white-space:nowrap}
+/* Kompakt spillerstatistik med mindre luft mellem kolonnerne */
+.stats-team table,.stats-all table{table-layout:fixed;min-width:0;width:100%}
+.stats-team th,.stats-team td,.stats-all th,.stats-all td{vertical-align:top;padding:6px 7px}
+.stats-team th{white-space:normal;letter-spacing:.015em}
+.stats-team th:nth-child(1),.stats-team td:nth-child(1){width:20%}
+.stats-team th:nth-child(2),.stats-team td:nth-child(2){width:10%;white-space:nowrap}
+.stats-team th:nth-child(3),.stats-team td:nth-child(3){width:11%;white-space:nowrap}
+.stats-team th:nth-child(4),.stats-team td:nth-child(4){width:22%}
+.stats-team th:nth-child(5),.stats-team td:nth-child(5){width:22%}
+.stats-team th:nth-child(6),.stats-team td:nth-child(6){width:15%;white-space:nowrap}
+.stats-team td:nth-child(4),.stats-team td:nth-child(5),
+.stats-all td:nth-child(6),.stats-all td:nth-child(7){line-height:1.2;overflow-wrap:anywhere}
+.stats-all th{white-space:normal;letter-spacing:.015em}
+.stats-all th:nth-child(1),.stats-all td:nth-child(1){width:4%;white-space:nowrap}
+.stats-all th:nth-child(2),.stats-all td:nth-child(2){width:16%}
+.stats-all th:nth-child(3),.stats-all td:nth-child(3){width:14%}
+.stats-all th:nth-child(4),.stats-all td:nth-child(4){width:9%;white-space:nowrap}
+.stats-all th:nth-child(5),.stats-all td:nth-child(5){width:8%;white-space:nowrap}
+.stats-all th:nth-child(6),.stats-all td:nth-child(6){width:20%}
+.stats-all th:nth-child(7),.stats-all td:nth-child(7){width:20%}
+.stats-all th:nth-child(8),.stats-all td:nth-child(8){width:9%;white-space:nowrap}
 
 
 /* Samlet kronologisk kampprogram */
