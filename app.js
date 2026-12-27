@@ -804,11 +804,7 @@ function buildStats(){
           const id=entry.playerId;
           if(!target.has(id)) target.set(id,{own:0,extra:0,extraTeams:new Map()});
           const count=target.get(id);
-          if(m.teamId===entry.originalTeamId || (entry.kind!=="loan" && m.teamId===m.teamId && !entry.originalTeamId)){
-            // Spillerens faste hold tæller som eget hold; lånespillere tæller som ekstra.
-            if(entry.kind==="loan") count.extra++;
-            else count.own++;
-          }else if(entry.kind==="loan"){
+          if(entry.kind==="loan"){
             count.extra++;
             count.extraTeams.set(m.teamId,(count.extraTeams.get(m.teamId)||0)+1);
           }else{
