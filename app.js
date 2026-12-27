@@ -778,28 +778,65 @@ function renderCampaignStats(){
   return `<div class="match-stats-grid">${stats.map(([label,value])=>`<div class="match-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><p class="stats-footnote">Statistikken tæller kampe, hvor begge måltal er udfyldt. Resultatet vurderes ud fra Hjallerups mål, uanset om Hjallerup står som hjemme- eller udehold.</p>`;
 }
 function buildStats(){
-  const grouped=DATA.teams.map(team=>{
-    const players=team.players.map(p=>{
-      let own=0,total=0,loans=0;
-      const extraTeams=new Map();
-      for(const r of DATA.rounds){
-        for(const m of r.matches){
-          const roster=getRoster(r.round,m.teamId);
-          const entries=roster.filter(x=>x && x.playerId===p.id);
-          if(!entries.length) continue;
-          total += entries.length;
-          if(m.teamId===team.id) own += entries.length;
+  const autumnState=getSeasonState(rootStateCache,"autumn2026");
+  const autumnRosters=autumnState?.rounds||{};
+  const autumnCounts=new Map();
+  const springCounts=new Map();
+
+  function addSeasonCounts(rounds,storedRosters,target,isAutumn){
+    for(const r of rounds){
+      for(const m of r.matches){
+        const key=rosterKey(r.round,m.teamId);
+        let roster;
+        if(isAutumn){
+          const saved=storedRosters[key];
+          if(Array.isArray(saved)) roster=saved;
+          else if(Array.isArray(saved?.slots)) roster=saved.slots;
           else {
-            extraTeams.set(m.teamId,(extraTeams.get(m.teamId)||0)+entries.length);
-            loans += entries.filter(x=>x.kind==="loan").length;
+            // Fallback til efterårets oprindelige trup, hvis en kamp ikke har en gemt holdliste.
+            const team=AUTUMN_TEAMS.find(t=>t.id===m.teamId);
+            roster=(team?.players||[]).map(p=>({playerId:p.id,kind:"fast"}));
+          }
+        }else{
+          roster=getRoster(r.round,m.teamId);
+        }
+        for(const entry of roster.filter(x=>x&&x.playerId)){
+          const id=entry.playerId;
+          if(!target.has(id)) target.set(id,{own:0,extra:0,extraTeams:new Map()});
+          const count=target.get(id);
+          if(m.teamId===entry.originalTeamId || (entry.kind!=="loan" && m.teamId===m.teamId && !entry.originalTeamId)){
+            // Spillerens faste hold tæller som eget hold; lånespillere tæller som ekstra.
+            if(entry.kind==="loan") count.extra++;
+            else count.own++;
+          }else if(entry.kind==="loan"){
+            count.extra++;
+            count.extraTeams.set(m.teamId,(count.extraTeams.get(m.teamId)||0)+1);
+          }else{
+            count.own++;
           }
         }
       }
-      return {...p,own,total,extra:total-own,loans,extraTeams:[...extraTeams.entries()]};
+    }
+  }
+
+  addSeasonCounts(AUTUMN_ROUNDS,autumnRosters,autumnCounts,true);
+  addSeasonCounts(DATA.rounds,{},springCounts,false);
+
+  return DATA.teams.map(team=>{
+    const players=team.players.map(p=>{
+      const a=autumnCounts.get(p.id)||{own:0,extra:0,extraTeams:new Map()};
+      const s=springCounts.get(p.id)||{own:0,extra:0,extraTeams:new Map()};
+      const autumnExtraTeams=[...a.extraTeams.entries()];
+      const springExtraTeams=[...s.extraTeams.entries()];
+      const autumnExtra=a.extra;
+      const springExtra=s.extra;
+      const own=a.own+s.own;
+      const extra=autumnExtra+springExtra;
+      return {...p,own,total:own+extra,extra,autumnExtra,springExtra,
+        autumnExtraTeams,springExtraTeams};
     });
     return {...team,players};
   });
-  return grouped;
 }
 
 function renderStats(){
@@ -820,12 +857,13 @@ function renderStats(){
       ${grouped.map(team=>`
         <section class="stats-team">
           <div class="stats-team-head"><h3>${escapeHtml(team.name)}</h3><span>${team.players.length} spillere</span></div>
-          <div class="stats-table-wrap"><table><thead><tr><th>Spiller</th><th>Eget hold</th><th>Ekstra kampe</th><th>Ekstra for</th><th>Samlet</th></tr></thead>
+          <div class="stats-table-wrap"><table><thead><tr><th>Spiller</th><th>Eget hold</th><th>Ekstra kampe</th><th>Ekstra for efteråret</th><th>Ekstra for foråret</th><th>Samlet</th></tr></thead>
           <tbody>${team.players.map(p=>`<tr>
             <td><strong>${escapeHtml(p.name)}</strong></td>
             <td class="count">${p.own}</td>
             <td class="count highlight">${p.extra}</td>
-            <td class="small">${p.extraTeams.length?p.extraTeams.map(([id,n])=>`${escapeHtml(teamMap[id].name)} (${n})`).join(", "):"—"}</td>
+            <td class="small">${p.autumnExtraTeams.length?p.autumnExtraTeams.map(([id,n])=>`${escapeHtml(teamMap[id]?.name||id)} (${n})`).join(", "):"—"}</td>
+            <td class="small">${p.springExtraTeams.length?p.springExtraTeams.map(([id,n])=>`${escapeHtml(teamMap[id]?.name||id)} (${n})`).join(", "):"—"}</td>
             <td class="count total-count">${p.total}</td>
           </tr>`).join("")}</tbody></table></div>
         </section>`).join("")}
@@ -833,14 +871,15 @@ function renderStats(){
 
   const allView=`<section class="stats-team stats-all">
       <div class="stats-team-head"><h3>Alle spillere</h3><span>Sorteret efter samlet antal kampe</span></div>
-      <div class="stats-table-wrap"><table><thead><tr><th>#</th><th>Spiller</th><th>Oprindeligt hold</th><th>Eget hold</th><th>Ekstra</th><th>Ekstra for</th><th>Samlet</th></tr></thead>
+      <div class="stats-table-wrap"><table><thead><tr><th>#</th><th>Spiller</th><th>Oprindeligt hold</th><th>Eget hold</th><th>Ekstra</th><th>Ekstra for efteråret</th><th>Ekstra for foråret</th><th>Samlet</th></tr></thead>
       <tbody>${allPlayers.map((p,i)=>`<tr>
         <td class="rank">${i+1}</td>
         <td><strong>${escapeHtml(p.name)}</strong></td>
         <td>${escapeHtml(p.originalTeamName)}</td>
         <td class="count">${p.own}</td>
         <td class="count highlight">${p.extra}</td>
-        <td class="small">${p.extraTeams.length?p.extraTeams.map(([id,n])=>`${escapeHtml(teamMap[id].name)} (${n})`).join(", "):"—"}</td>
+        <td class="small">${p.autumnExtraTeams.length?p.autumnExtraTeams.map(([id,n])=>`${escapeHtml(teamMap[id]?.name||id)} (${n})`).join(", "):"—"}</td>
+            <td class="small">${p.springExtraTeams.length?p.springExtraTeams.map(([id,n])=>`${escapeHtml(teamMap[id]?.name||id)} (${n})`).join(", "):"—"}</td>
         <td class="count total-count">${p.total}</td>
       </tr>`).join("")}</tbody></table></div>
     </section>`;
